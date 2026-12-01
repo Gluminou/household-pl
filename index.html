@@ -263,6 +263,8 @@ const addMonth=(k,n)=>{let [y,m]=k.split("-").map(Number);m+=n;while(m>12){m-=12
 const label=k=>{const [y,m]=k.split("-").map(Number);return MONTHS[m-1]+" "+y};
 const dayLabel=d=>{const dt=new Date(d+"T12:00:00");return dt.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})};
 
+/* A line can start or stop: from / until are month keys (YYYY-MM), both included. */
+function lineOn(l,k){return (!l.from||k>=l.from)&&(!l.until||k<=l.until)}
 function lineAmount(l,k){return (l.perDay!=null?c(l.perDay)*daysIn(k):c(l.amount))+c(l.adjust||0)}
 function monthsRange(){
   const start=S.config?.startMonth||"2026-11";
@@ -274,7 +276,7 @@ function monthsRange(){
 
 /* All the arithmetic for one month, in cents. */
 function compute(k){
-  const cfg=S.config, lines=cfg.lines;
+  const cfg=S.config, lines=cfg.lines.filter(l=>lineOn(l,k));
   const ents=S.entries.filter(e=>e.month===k);
   const spentBy={};for(const e of ents){spentBy[e.category]=(spentBy[e.category]||0)+c(e.amount)}
   const income=cfg.income.reduce((s,i)=>s+c(i.amount),0);
@@ -654,9 +656,9 @@ document.getElementById("view").addEventListener("click",ev=>{const b=ev.target.
 route();
 
 /* ---------- updates and sharing ---------- */
-const APP_RELEASE="1.3.0";
-const APP_DATE="2026-11-26";
-const APP_VERSION="202611260514";
+const APP_RELEASE="1.3.1";
+const APP_DATE="2026-12-01";
+const APP_VERSION="202612010217";
 Object.assign(window,{APP_RELEASE,APP_DATE,APP_VERSION}); // read by updates.js
 // Update checks, version number and What's new: updates.js
 document.addEventListener("click",async ev=>{
