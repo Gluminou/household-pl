@@ -203,6 +203,20 @@ nav.tabs a[aria-current="page"]{color:var(--fg);border-top-color:var(--brand-2)}
 .formerr{font-size:13px;color:var(--bad);text-align:center;min-height:1em}
 .save{min-height:50px;border:0;border-radius:12px;background:var(--brand-2);color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
 .save.ded{background:var(--bad)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:7;min-height:52px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--brand-2);color:#fff;font:inherit;font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(10,18,28,.25);cursor:pointer}
+.fab svg{width:22px;height:22px}
+.fab[hidden]{display:none}
+#view{padding-bottom:64px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.thumbs div{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--track)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(10,18,28,.65);color:#fff;font-size:16px;line-height:28px;cursor:pointer;padding:0}
+.thumbs .st{position:absolute;inset:auto 0 0 0;background:rgba(10,18,28,.6);color:#fff;font-size:11px;font-weight:700;text-align:center;padding:3px 0}
+.pickrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pickrow label{min-height:48px;border:1px dashed var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:14px;cursor:pointer;color:var(--fg);background:var(--bg)}
+.pickrow input{position:absolute;width:1px;height:1px;opacity:0}
+.rcpinfo{font-size:13px;color:var(--muted);line-height:1.45;margin:0}
+.inboxnote{background:var(--warn-soft);color:var(--fg);border-radius:12px;padding:10px 14px;font-size:13.5px;margin:0 0 12px}
 </style>
 
 <div id="app">
@@ -227,6 +241,21 @@ nav.tabs a[aria-current="page"]{color:var(--fg);border-top-color:var(--brand-2)}
     <a href="#cash" data-tab="cash">Cash</a>
   </div>
 </nav>
+<div class="sheetwrap" id="rcpSheet" hidden>
+  <form class="sheet" id="rcpForm" autocomplete="off" aria-labelledby="rcpTitle">
+    <h2><span id="rcpTitle">Add receipts</span><button type="button" id="rcpClose">Cancel</button></h2>
+    <p class="rcpinfo">Photos go to the private budget repo. Claude logs them every evening and sends a summary on WhatsApp.</p>
+    <div class="pickrow">
+      <label>📷 Take photo<input id="rcpCam" type="file" accept="image/*" capture="environment"></label>
+      <label>🖼️ From photos<input id="rcpLib" type="file" accept="image/*" multiple></label>
+    </div>
+    <div class="thumbs" id="rcpThumbs"></div>
+    <div class="fld"><label for="rcpNote">Note for Claude (optional)</label><input id="rcpNote" maxlength="200" placeholder="e.g. paid cash by the helper, or 'restaurant, our share was 80'"></div>
+    <div class="formerr" id="rcpErr" role="alert"></div>
+    <button class="save" id="rcpSend" type="submit">Send</button>
+  </form>
+</div>
+<button class="fab" id="rcpFab" type="button" hidden aria-label="Add receipts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Receipt</button>
 <div class="sheetwrap" id="cashSheet" hidden>
   <form class="sheet" id="cashForm" autocomplete="off" aria-labelledby="cashTitle">
     <h2><span id="cashTitle">Change the cash</span><button type="button" id="cashClose">Cancel</button></h2>
@@ -606,7 +635,61 @@ document.getElementById("app").addEventListener("click",ev=>{
 });
 window.addEventListener("storage",e=>{if(e.key===CASH_KEY&&S.tab==="cash")render()});
 
+
+/* ---------- receipts sent from the phone ---------- */
+// Photos go to inbox/ in the private data repo (same GitHub key as the sync). A scheduled Claude task
+// reads them every evening, logs them into data.json, removes them from inbox/ and sends a WhatsApp summary.
+const RCP={files:[],busy:false,waiting:null,checked:0};
+const ghKey=()=>{try{if(localStorage.getItem("gsync.off.household-pl"))return"";return localStorage.getItem("gsync.key.household-pl")||localStorage.getItem("gsync.key")||""}catch(e){return""}};
+const dataRepo=()=>(window.appSync&&window.appSync.repo)||"Gluminou/household-pl-data";
+function rcpFab(){const f=document.getElementById("rcpFab");f.hidden=!(S.config&&ghKey()&&canWrite())}
+function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const M=1600,k=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight));const cv=document.createElement("canvas");
+    cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
+    cv.toBlob(b=>b?ok(b):ko(new Error("img")),"image/jpeg",0.78)};
+  im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error("img"))};im.src=u})}
+const b64=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=ko;r.readAsDataURL(blob)});
+function putFile(path,content,msg){return fetch("https://api.github.com/repos/"+dataRepo()+"/contents/"+path,{method:"PUT",
+  headers:{Authorization:"Bearer "+ghKey(),Accept:"application/vnd.github+json","Content-Type":"application/json"},body:JSON.stringify({message:msg,content})})
+  .then(r=>{if(!r.ok)throw new Error(r.status===401?"key":r.status===403||r.status===404?"denied":"net");return r})}
+function rcpThumbs(){document.getElementById("rcpThumbs").innerHTML=RCP.files.map((f,i)=>`<div><img src="${f.url}" alt="Receipt ${i+1}">${f.st?`<span class="st">${esc(f.st)}</span>`:`<button type="button" data-rcprm="${i}" aria-label="Remove">×</button>`}</div>`).join("");
+  const n=RCP.files.length;document.getElementById("rcpSend").textContent=n?`Send ${n} receipt${n>1?"s":""}`:"Send";document.getElementById("rcpSend").disabled=!n||RCP.busy}
+function rcpOpen(){if(!ghKey())return;RCP.files=[];document.getElementById("rcpForm").reset();document.getElementById("rcpErr").textContent="";rcpThumbs();document.getElementById("rcpSheet").hidden=false}
+function rcpClose(){if(RCP.busy)return;RCP.files.forEach(f=>URL.revokeObjectURL(f.url));RCP.files=[];document.getElementById("rcpSheet").hidden=true}
+function rcpAdd(list){for(const f of list){if(!/^image\//.test(f.type)&&!/\.(heic|jpe?g|png)$/i.test(f.name))continue;if(RCP.files.length>=20)break;RCP.files.push({file:f,url:URL.createObjectURL(f)})}rcpThumbs()}
+["rcpCam","rcpLib"].forEach(id=>document.getElementById(id).addEventListener("change",ev=>{rcpAdd(ev.target.files);ev.target.value=""}));
+document.getElementById("rcpThumbs").addEventListener("click",ev=>{const b=ev.target.closest("[data-rcprm]");if(!b||RCP.busy)return;const i=Number(b.dataset.rcprm);URL.revokeObjectURL(RCP.files[i].url);RCP.files.splice(i,1);rcpThumbs()});
+document.getElementById("rcpFab").addEventListener("click",rcpOpen);
+document.getElementById("rcpClose").addEventListener("click",rcpClose);
+document.getElementById("rcpSheet").addEventListener("click",ev=>{if(ev.target.id==="rcpSheet")rcpClose()});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!document.getElementById("rcpSheet").hidden)rcpClose()});
+document.getElementById("rcpForm").addEventListener("submit",async ev=>{
+  ev.preventDefault();if(RCP.busy||!RCP.files.length)return;const err=document.getElementById("rcpErr");err.textContent="";RCP.busy=true;rcpThumbs();
+  const now=new Date(),stamp=isoDay(now)+"T"+String(now.getHours()).padStart(2,"0")+String(now.getMinutes()).padStart(2,"0")+String(now.getSeconds()).padStart(2,"0"),batch=stamp+"-"+Math.random().toString(36).slice(2,6);
+  const dev=(()=>{try{return localStorage.getItem("gsync.device")||""}catch(e){return""}})();
+  const sent=[];
+  try{
+    for(let i=0;i<RCP.files.length;i++){const f=RCP.files[i];if(f.done){sent.push(f.done);continue}
+      f.st="Sending…";rcpThumbs();
+      const path=`inbox/${batch}-${i+1}.jpg`;await putFile(path,await b64(await shrink(f.file)),"Receipt photo from the app");
+      f.done=path;f.st="Sent ✓";sent.push(path);rcpThumbs()}
+    const note=document.getElementById("rcpNote").value.trim();
+    const meta={sent:now.toISOString(),date:isoDay(now),device:dev,note,photos:sent.map(p=>p.slice(6))};
+    await putFile(`inbox/${batch}.json`,btoa(unescape(encodeURIComponent(JSON.stringify(meta,null,1)))),"Receipt batch from the app");
+    RCP.busy=false;RCP.waiting=null;RCP.checked=0;const n=sent.length;rcpClose();
+    toast(`${n} receipt${n>1?"s":""} sent. Claude logs them this evening.`);render();
+  }catch(e){RCP.busy=false;RCP.files.forEach(f=>{if(!f.done)f.st=""});rcpThumbs();
+    err.textContent=e.message==="key"?"The GitHub key on this phone was refused. Reconnect it in Sync between devices.":e.message==="denied"?"This phone's key can't write to the budget repo, so it can't send receipts.":e.message==="img"?"One photo couldn't be read. Remove it and try again.":"Couldn't send. Check the connection and tap Send again; photos already sent won't be sent twice."}
+});
+function toast(t){let el=document.getElementById("rcpToast");if(!el){el=document.createElement("div");el.id="rcpToast";el.setAttribute("role","status");el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom,0px));z-index:40;background:#14202c;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;font-weight:600;max-width:90vw;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";document.body.appendChild(el)}
+  el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},4000)}
+function inboxCount(){if(!ghKey()||Date.now()-RCP.checked<60000)return;RCP.checked=Date.now();
+  fetch("https://api.github.com/repos/"+dataRepo()+"/contents/inbox?t="+Date.now(),{headers:{Authorization:"Bearer "+ghKey(),Accept:"application/vnd.github+json"},cache:"no-store"})
+    .then(r=>r.status===404?[]:r.ok?r.json():null).then(j=>{if(!Array.isArray(j))return;const n=j.filter(x=>/\.(jpe?g|png|heic)$/i.test(x.name)).length;if(n!==RCP.waiting){RCP.waiting=n;render()}}).catch(()=>{})}
+const inboxHTML=()=>RCP.waiting?`<p class="inboxnote"><b>${RCP.waiting} receipt photo${RCP.waiting>1?"s":""} waiting.</b> Claude logs them this evening; they're not in the totals yet.</p>`:"";
+
 function render(){
+  rcpFab(); if(S.tab==="expenses"||S.tab==="overview")inboxCount();
   const view=document.getElementById("view"), hero=document.getElementById("hero");
   document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current",a.dataset.tab===S.tab?"page":"false"));
   if(!S.config){
@@ -644,7 +727,7 @@ function render(){
   const r=compute(S.month);
   hero.innerHTML=heroHTML(r);
   document.getElementById("heroBand").hidden=S.tab!=="overview";
-  view.innerHTML=(S.tab==="budget"?budgetHTML(r):S.tab==="expenses"?expensesHTML(r):S.tab==="groceries"?groceriesHTML(r):overviewHTML(r))
+  view.innerHTML=(S.tab==="budget"?budgetHTML(r):S.tab==="expenses"?inboxHTML()+expensesHTML(r):S.tab==="groceries"?groceriesHTML(r):inboxHTML()+overviewHTML(r))
     +`<p class="status">${S.updated?"Last updated "+esc(new Date(S.updated).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})):""}</p><div class="actions"><button class="act" id="refreshBtn" type="button">Refresh</button><button class="act" id="shareBtn" type="button">Share app</button></div><p class="status"><button class="linkbtn" id="forget" type="button">Lock this phone</button></p>`;
 }
 
@@ -656,9 +739,9 @@ document.getElementById("view").addEventListener("click",ev=>{const b=ev.target.
 route();
 
 /* ---------- updates and sharing ---------- */
-const APP_RELEASE="1.3.1";
-const APP_DATE="2026-12-01";
-const APP_VERSION="202612010217";
+const APP_RELEASE="1.4.0";
+const APP_DATE="2026-12-02";
+const APP_VERSION="202612021006";
 Object.assign(window,{APP_RELEASE,APP_DATE,APP_VERSION}); // read by updates.js
 // Update checks, version number and What's new: updates.js
 document.addEventListener("click",async ev=>{
@@ -682,7 +765,7 @@ function loadData(){
   render();
 }
 window.addEventListener("storage",e=>{if(e.key==="hpl-data")loadData()});
-window.addEventListener("appsyncstatus",e=>{S.sync=e.detail;if(!S.config)render()});
+window.addEventListener("appsyncstatus",e=>{S.sync=e.detail;if(!S.config)render();else rcpFab()});
 loadData();
 })();
 </script>
