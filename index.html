@@ -217,6 +217,15 @@ nav.tabs a[aria-current="page"]{color:var(--fg);border-top-color:var(--brand-2)}
 .pickrow input{position:absolute;width:1px;height:1px;opacity:0}
 .rcpinfo{font-size:13px;color:var(--muted);line-height:1.45;margin:0}
 .inboxnote{background:var(--warn-soft);color:var(--fg);border-radius:12px;padding:10px 14px;font-size:13.5px;margin:0 0 12px}
+.thumbs img{cursor:zoom-in}
+.thumbs .st.wait{background:rgba(178,94,9,.9)}
+.rcphead{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted);font-weight:700;margin-bottom:-6px}
+.rcphead button{background:none;border:0;color:var(--brand-2);font:inherit;font-weight:800;cursor:pointer;min-height:36px;padding:0}
+.fab .badge{background:var(--warn);color:#fff;border-radius:999px;font-size:12px;padding:1px 7px;margin-left:2px}
+.phbtn{align-self:flex-start;margin-top:4px;background:none;border:1px solid var(--line);border-radius:999px;color:var(--brand-2);font:inherit;font-size:12.5px;font-weight:700;padding:3px 10px;min-height:30px;cursor:pointer}
+.phlist{display:flex;flex-direction:column;gap:12px}
+.phlist img{width:100%;height:auto;border-radius:10px;display:block;background:var(--track);min-height:120px}
+.phlist p{margin:0;font-size:13px;color:var(--muted)}
 </style>
 
 <div id="app">
@@ -243,17 +252,24 @@ nav.tabs a[aria-current="page"]{color:var(--fg);border-top-color:var(--brand-2)}
 </nav>
 <div class="sheetwrap" id="rcpSheet" hidden>
   <form class="sheet" id="rcpForm" autocomplete="off" aria-labelledby="rcpTitle">
-    <h2><span id="rcpTitle">Add receipts</span><button type="button" id="rcpClose">Cancel</button></h2>
-    <p class="rcpinfo">Photos go to the private budget repo. Claude logs them every evening and sends a summary on WhatsApp.</p>
+    <h2><span id="rcpTitle">Add receipts</span><button type="button" id="rcpClose">Close</button></h2>
+    <p class="rcpinfo">Each photo is sent as soon as you take or pick it, no button to press. Claude logs them every evening and sends a summary on WhatsApp. Photos stay on this phone until they are sent, even if you close the app.</p>
     <div class="pickrow">
       <label>📷 Take photo<input id="rcpCam" type="file" accept="image/*" capture="environment"></label>
       <label>🖼️ From photos<input id="rcpLib" type="file" accept="image/*" multiple></label>
     </div>
-    <div class="thumbs" id="rcpThumbs"></div>
-    <div class="fld"><label for="rcpNote">Note for Claude (optional)</label><input id="rcpNote" maxlength="200" placeholder="e.g. paid cash by the helper, or 'restaurant, our share was 80'"></div>
+    <div class="fld"><label for="rcpNote">Note for Claude about these photos (optional)</label><input id="rcpNote" maxlength="200" placeholder="e.g. paid cash by the helper, or 'restaurant, our share was 80'"></div>
     <div class="formerr" id="rcpErr" role="alert"></div>
-    <button class="save" id="rcpSend" type="submit">Send</button>
+    <div class="rcphead"><span id="rcpListTitle">Photos from this phone</span><button type="button" id="rcpRetry" hidden>Send now</button></div>
+    <div class="thumbs" id="rcpThumbs"></div>
+    <button class="save" id="rcpSend" type="submit">Done</button>
   </form>
+</div>
+<div class="sheetwrap" id="phSheet" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="phTitle">
+    <h2><span id="phTitle">Receipt photo</span><button type="button" id="phClose">Close</button></h2>
+    <div class="phlist" id="phList"></div>
+  </div>
 </div>
 <button class="fab" id="rcpFab" type="button" hidden aria-label="Add receipts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Receipt</button>
 <div class="sheetwrap" id="cashSheet" hidden>
@@ -412,7 +428,7 @@ function expensesHTML(r){
     h+=`<div class="label"><span>${esc(dayLabel(d))} · ${byDay[d].length} ${byDay[d].length>1?"entries":"entry"}</span><span>HK$ ${money(t)}</span></div><div class="card">`;
     for(const e of byDay[d]){
       const items=(e.items||[]).map(i=>i.name).join(", ");
-      h+=`<div class="entry"><div class="n"><b>${esc(e.merchant)}${e.check?`<span class="chip check">check</span>`:""}</b>${items?`<small>${esc(items)}</small>`:""}<small>${esc(catName(e.category))}${e.note?" · "+esc(e.note):""}</small></div><span class="v">${money(c(e.amount))}</span></div>`;
+      h+=`<div class="entry"><div class="n"><b>${esc(e.merchant)}${e.check?`<span class="chip check">check</span>`:""}</b>${items?`<small>${esc(items)}</small>`:""}<small>${esc(catName(e.category))}${e.note?" · "+esc(e.note):""}</small>${e.photos&&e.photos.length&&ghKey()?`<button type="button" class="phbtn" data-ph="${esc(e.id)}">📷 ${e.photos.length>1?"Photos ("+e.photos.length+")":"See receipt"}</button>`:""}</div><span class="v">${money(c(e.amount))}</span></div>`;
     }
     h+=`</div>`;
   }
@@ -638,55 +654,134 @@ window.addEventListener("storage",e=>{if(e.key===CASH_KEY&&S.tab==="cash")render
 
 /* ---------- receipts sent from the phone ---------- */
 // Photos go to inbox/ in the private data repo (same GitHub key as the sync). A scheduled Claude task
-// reads them every evening, logs them into data.json, removes them from inbox/ and sends a WhatsApp summary.
-const RCP={files:[],busy:false,waiting:null,checked:0};
+// reads them every evening, logs them into data.json, moves them to receipts/YYYY-MM/ (never deleted)
+// and sends a WhatsApp summary. Each logged entry lists its photos ("photos"), shown with "See receipt".
+// On the phone, every photo is saved first in IndexedDB (hpl-receipts), then sent at once. Photos not
+// sent yet (offline, key refused) stay there and are sent again when the app opens, comes back online
+// or every minute. Sent photos stay on the phone for 14 days so they can be found on the Receipt screen.
+const RCP={items:[],busy:false,waiting:null,checked:0,batch:null,err:"",urls:{},mem:null};
+const KEEP_DAYS=14;
 const ghKey=()=>{try{if(localStorage.getItem("gsync.off.household-pl"))return"";return localStorage.getItem("gsync.key.household-pl")||localStorage.getItem("gsync.key")||""}catch(e){return""}};
 const dataRepo=()=>(window.appSync&&window.appSync.repo)||"Gluminou/household-pl-data";
-function rcpFab(){const f=document.getElementById("rcpFab");f.hidden=!(S.config&&ghKey()&&canWrite())}
+const IDB=(()=>{let p=null;
+  const open=()=>p||(p=new Promise((ok,ko)=>{try{const r=indexedDB.open("hpl-receipts",1);r.onupgradeneeded=()=>r.result.createObjectStore("q",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}}));
+  const tx=(mode,fn)=>open().then(db=>new Promise((ok,ko)=>{const t=db.transaction("q",mode);const req=fn(t.objectStore("q"));t.oncomplete=()=>ok(req&&req.result);t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error)}));
+  return{all:()=>tx("readonly",s=>s.getAll()),put:v=>tx("readwrite",s=>s.put(v)),del:id=>tx("readwrite",s=>s.delete(id))}})();
+// IndexedDB can be missing (private browsing): fall back to memory for this session
+const store={all:()=>RCP.mem?Promise.resolve(RCP.mem.slice()):IDB.all().catch(()=>{RCP.mem=[];return[]}),
+  put:v=>RCP.mem?(RCP.mem=RCP.mem.filter(x=>x.id!==v.id).concat(v),Promise.resolve()):IDB.put(v).catch(()=>{RCP.mem=(RCP.mem||[]).filter(x=>x.id!==v.id).concat(v)}),
+  del:id=>RCP.mem?(RCP.mem=RCP.mem.filter(x=>x.id!==id),Promise.resolve()):IDB.del(id).catch(()=>{})};
+const rcpPending=()=>RCP.items.filter(i=>!i.sent).length;
+const rcpPhotos=()=>RCP.items.filter(i=>i.kind==="jpg").sort((a,b)=>b.created-a.created);
+function rcpFab(){const f=document.getElementById("rcpFab");f.hidden=!(S.config&&ghKey()&&canWrite());
+  const n=RCP.items.filter(i=>!i.sent&&i.kind==="jpg").length;let b=f.querySelector(".badge");
+  if(n){if(!b){b=document.createElement("span");b.className="badge";f.appendChild(b)}b.textContent=n+" not sent"}else if(b)b.remove()}
 function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const M=1600,k=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight));const cv=document.createElement("canvas");
     cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);
     cv.toBlob(b=>b?ok(b):ko(new Error("img")),"image/jpeg",0.78)};
   im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error("img"))};im.src=u})}
 const b64=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=ko;r.readAsDataURL(blob)});
-function putFile(path,content,msg){return fetch("https://api.github.com/repos/"+dataRepo()+"/contents/"+path,{method:"PUT",
+const ghPath=path=>path.split("/").map(encodeURIComponent).join("/");
+function putFile(path,content,msg){return fetch("https://api.github.com/repos/"+dataRepo()+"/contents/"+ghPath(path),{method:"PUT",
   headers:{Authorization:"Bearer "+ghKey(),Accept:"application/vnd.github+json","Content-Type":"application/json"},body:JSON.stringify({message:msg,content})})
-  .then(r=>{if(!r.ok)throw new Error(r.status===401?"key":r.status===403||r.status===404?"denied":"net");return r})}
-function rcpThumbs(){document.getElementById("rcpThumbs").innerHTML=RCP.files.map((f,i)=>`<div><img src="${f.url}" alt="Receipt ${i+1}">${f.st?`<span class="st">${esc(f.st)}</span>`:`<button type="button" data-rcprm="${i}" aria-label="Remove">×</button>`}</div>`).join("");
-  const n=RCP.files.length;document.getElementById("rcpSend").textContent=n?`Send ${n} receipt${n>1?"s":""}`:"Send";document.getElementById("rcpSend").disabled=!n||RCP.busy}
-function rcpOpen(){if(!ghKey())return;RCP.files=[];document.getElementById("rcpForm").reset();document.getElementById("rcpErr").textContent="";rcpThumbs();document.getElementById("rcpSheet").hidden=false}
-function rcpClose(){if(RCP.busy)return;RCP.files.forEach(f=>URL.revokeObjectURL(f.url));RCP.files=[];document.getElementById("rcpSheet").hidden=true}
-function rcpAdd(list){for(const f of list){if(!/^image\//.test(f.type)&&!/\.(heic|jpe?g|png)$/i.test(f.name))continue;if(RCP.files.length>=20)break;RCP.files.push({file:f,url:URL.createObjectURL(f)})}rcpThumbs()}
-["rcpCam","rcpLib"].forEach(id=>document.getElementById(id).addEventListener("change",ev=>{rcpAdd(ev.target.files);ev.target.value=""}));
-document.getElementById("rcpThumbs").addEventListener("click",ev=>{const b=ev.target.closest("[data-rcprm]");if(!b||RCP.busy)return;const i=Number(b.dataset.rcprm);URL.revokeObjectURL(RCP.files[i].url);RCP.files.splice(i,1);rcpThumbs()});
-document.getElementById("rcpFab").addEventListener("click",rcpOpen);
-document.getElementById("rcpClose").addEventListener("click",rcpClose);
-document.getElementById("rcpSheet").addEventListener("click",ev=>{if(ev.target.id==="rcpSheet")rcpClose()});
-document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!document.getElementById("rcpSheet").hidden)rcpClose()});
-document.getElementById("rcpForm").addEventListener("submit",async ev=>{
-  ev.preventDefault();if(RCP.busy||!RCP.files.length)return;const err=document.getElementById("rcpErr");err.textContent="";RCP.busy=true;rcpThumbs();
-  const now=new Date(),stamp=isoDay(now)+"T"+String(now.getHours()).padStart(2,"0")+String(now.getMinutes()).padStart(2,"0")+String(now.getSeconds()).padStart(2,"0"),batch=stamp+"-"+Math.random().toString(36).slice(2,6);
-  const dev=(()=>{try{return localStorage.getItem("gsync.device")||""}catch(e){return""}})();
-  const sent=[];
+  .then(r=>{if(r.status===422)return r; // already there: an earlier try went through
+    if(!r.ok)throw new Error(r.status===401?"key":r.status===403||r.status===404?"denied":"net");return r})}
+const stampOf=now=>isoDay(now)+"T"+String(now.getHours()).padStart(2,"0")+String(now.getMinutes()).padStart(2,"0")+String(now.getSeconds()).padStart(2,"0");
+const itemURL=i=>RCP.urls[i.id]||(RCP.urls[i.id]=URL.createObjectURL(new Blob([i.buf],{type:"image/jpeg"})));
+const sentLabel=t=>{const d=new Date(t),today=isoDay(new Date());return isoDay(d)===today?"Sent ✓":"Sent "+d.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]};
+function rcpThumbs(){
+  const el=document.getElementById("rcpThumbs");if(!el)return;const ph=rcpPhotos();
+  el.innerHTML=ph.length?ph.map(i=>`<div><img src="${itemURL(i)}" alt="Receipt photo" data-rcpview="${esc(i.id)}">${i.sent?`<span class="st">${esc(sentLabel(i.sent))}</span>`:`<span class="st wait">${RCP.busy===i.id?"Sending…":"Not sent yet"}</span><button type="button" data-rcprm="${esc(i.id)}" aria-label="Remove">×</button>`}</div>`).join("")
+    :`<p class="rcpinfo" style="grid-column:1/-1">No photos from the last ${KEEP_DAYS} days on this phone.</p>`;
+  document.getElementById("rcpListTitle").textContent=`Photos from this phone, last ${KEEP_DAYS} days`;
+  document.getElementById("rcpRetry").hidden=!(rcpPending()&&!RCP.busy&&RCP.err);
+  document.getElementById("rcpErr").textContent=RCP.err;
+  rcpFab()}
+async function rcpLoad(){
+  const all=await store.all();const old=Date.now()-KEEP_DAYS*864e5;
+  for(const i of all)if(i.sent&&(i.kind!=="jpg"||i.sent<old)){await store.del(i.id);if(RCP.urls[i.id]){URL.revokeObjectURL(RCP.urls[i.id]);delete RCP.urls[i.id]}}
+  RCP.items=all.filter(i=>!(i.sent&&(i.kind!=="jpg"||i.sent<old)));rcpThumbs()}
+const errText=m=>m==="key"?"The GitHub key on this phone was refused. Reconnect it in Sync between devices; the photos stay here until then."
+  :m==="denied"?"This phone's key can't write to the budget repo, so it can't send receipts. The photos stay here."
+  :"Not sent yet: no connection. The photos stay on this phone and go as soon as it is back online.";
+async function rcpFlush(){
+  if(RCP.busy||!ghKey()||!canWrite())return;
+  const next=()=>RCP.items.filter(i=>!i.sent).sort((a,b)=>a.created-b.created)[0];if(!next()){RCP.err="";rcpThumbs();return}
+  let n=0;
   try{
-    for(let i=0;i<RCP.files.length;i++){const f=RCP.files[i];if(f.done){sent.push(f.done);continue}
-      f.st="Sending…";rcpThumbs();
-      const path=`inbox/${batch}-${i+1}.jpg`;await putFile(path,await b64(await shrink(f.file)),"Receipt photo from the app");
-      f.done=path;f.st="Sent ✓";sent.push(path);rcpThumbs()}
-    const note=document.getElementById("rcpNote").value.trim();
-    const meta={sent:now.toISOString(),date:isoDay(now),device:dev,note,photos:sent.map(p=>p.slice(6))};
-    await putFile(`inbox/${batch}.json`,btoa(unescape(encodeURIComponent(JSON.stringify(meta,null,1)))),"Receipt batch from the app");
-    RCP.busy=false;RCP.waiting=null;RCP.checked=0;const n=sent.length;rcpClose();
-    toast(`${n} receipt${n>1?"s":""} sent. Claude logs them this evening.`);render();
-  }catch(e){RCP.busy=false;RCP.files.forEach(f=>{if(!f.done)f.st=""});rcpThumbs();
-    err.textContent=e.message==="key"?"The GitHub key on this phone was refused. Reconnect it in Sync between devices.":e.message==="denied"?"This phone's key can't write to the budget repo, so it can't send receipts.":e.message==="img"?"One photo couldn't be read. Remove it and try again.":"Couldn't send. Check the connection and tap Send again; photos already sent won't be sent twice."}
-});
+    for(let i=next();i;i=next()){RCP.busy=i.id;rcpThumbs();
+      const content=i.kind==="jpg"?await b64(new Blob([i.buf],{type:"image/jpeg"})):btoa(unescape(encodeURIComponent(i.text)));
+      await putFile(i.path,content,i.kind==="jpg"?"Receipt photo from the app":"Receipt batch from the app");
+      i.sent=Date.now();await store.put(i);if(i.kind==="jpg")n++}
+    RCP.err="";
+  }catch(e){RCP.err=errText(e.message)}
+  RCP.busy=false;
+  if(n){RCP.waiting=null;RCP.checked=0;if(!document.getElementById("rcpSheet").hidden)toast(`${n} photo${n>1?"s":""} sent. Claude logs them this evening.`)}
+  rcpThumbs();render()}
+async function rcpAdd(list){
+  const err=document.getElementById("rcpErr");
+  for(const f of list){if(!/^image\//.test(f.type)&&!/\.(heic|jpe?g|png)$/i.test(f.name))continue;
+    let blob;try{blob=await shrink(f)}catch(e){RCP.err="One photo couldn't be read. Take it again.";err.textContent=RCP.err;continue}
+    const now=new Date();if(!RCP.batch)RCP.batch=stampOf(now)+"-"+Math.random().toString(36).slice(2,6);
+    const n=RCP.items.filter(i=>i.batch===RCP.batch&&i.kind==="jpg").length+1;
+    const it={id:RCP.batch+"-"+n,batch:RCP.batch,kind:"jpg",path:`inbox/${RCP.batch}-${n}.jpg`,buf:await blob.arrayBuffer(),created:Date.now(),sent:0};
+    RCP.items.push(it);await store.put(it);rcpThumbs()}
+  rcpFlush()}
+function rcpOpen(){if(!ghKey())return;RCP.batch=null;RCP.err="";document.getElementById("rcpForm").reset();rcpThumbs();document.getElementById("rcpSheet").hidden=false;rcpFlush()}
+async function rcpDone(){
+  // the batch note (and the phone's name) go with the photos taken since the sheet opened
+  const b=RCP.batch,photos=RCP.items.filter(i=>i.batch===b&&i.kind==="jpg");
+  if(b&&photos.length){const now=new Date();
+    const dev=(()=>{try{return localStorage.getItem("gsync.device")||""}catch(e){return""}})();
+    const meta={sent:now.toISOString(),date:b.slice(0,10),device:dev,note:document.getElementById("rcpNote").value.trim(),photos:photos.map(i=>i.path.slice(6))};
+    const it={id:b+"-meta",batch:b,kind:"json",path:`inbox/${b}.json`,text:JSON.stringify(meta,null,1),created:Date.now(),sent:0};
+    RCP.items.push(it);await store.put(it)}
+  RCP.batch=null;document.getElementById("rcpSheet").hidden=true;rcpFlush()}
+["rcpCam","rcpLib"].forEach(id=>document.getElementById(id).addEventListener("change",ev=>{const fl=[...ev.target.files];ev.target.value="";rcpAdd(fl)}));
+document.getElementById("rcpThumbs").addEventListener("click",async ev=>{
+  const v=ev.target.closest("[data-rcpview]");if(v){const i=RCP.items.find(x=>x.id===v.dataset.rcpview);if(i)phShow("Receipt photo",[itemURL(i)]);return}
+  const b=ev.target.closest("[data-rcprm]");if(!b)return;const i=RCP.items.find(x=>x.id===b.dataset.rcprm);
+  if(!i||i.sent||RCP.busy===i.id||!confirm("Remove this photo? It hasn't been sent."))return;
+  RCP.items=RCP.items.filter(x=>x!==i);await store.del(i.id);rcpThumbs()});
+document.getElementById("rcpRetry").addEventListener("click",()=>{RCP.err="";rcpFlush()});
+document.getElementById("rcpFab").addEventListener("click",rcpOpen);
+document.getElementById("rcpClose").addEventListener("click",rcpDone);
+document.getElementById("rcpSheet").addEventListener("click",ev=>{if(ev.target.id==="rcpSheet")rcpDone()});
+document.getElementById("rcpForm").addEventListener("submit",ev=>{ev.preventDefault();rcpDone()});
+window.addEventListener("online",rcpFlush);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")rcpFlush()});
+setInterval(()=>{if(rcpPending())rcpFlush()},60000);
+rcpLoad().then(rcpFlush);
+/* ---------- photo viewer: photos on this phone, or the receipt behind a logged entry ---------- */
+const PH={cache:{}};
+function phShow(title,urls,note){document.getElementById("phTitle").textContent=title;
+  document.getElementById("phList").innerHTML=(note?`<p>${esc(note)}</p>`:"")+urls.map((u,k)=>`<img alt="Receipt photo ${k+1}" src="${esc(u)}">`).join("");
+  document.getElementById("phSheet").hidden=false}
+function ghPhoto(path){if(PH.cache[path])return PH.cache[path];
+  return PH.cache[path]=fetch("https://api.github.com/repos/"+dataRepo()+"/contents/"+ghPath(path)+"?t="+Date.now(),{headers:{Authorization:"Bearer "+ghKey(),Accept:"application/vnd.github.raw"},cache:"no-store"})
+    .then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>URL.createObjectURL(b)).catch(e=>{delete PH.cache[path];throw e})}
+async function phEntry(id){const e=(S.entries||[]).find(x=>x.id===id);if(!e||!e.photos)return;
+  const n=e.photos.length,title=e.merchant+" · HK$ "+money(c(e.amount));
+  const note=n>1?`These ${n} photos were sent together; this receipt is one of them.`:"";
+  document.getElementById("phTitle").textContent=title;
+  document.getElementById("phList").innerHTML=`<p>Loading the photo…</p>`;document.getElementById("phSheet").hidden=false;
+  try{const urls=await Promise.all(e.photos.map(ghPhoto));if(!document.getElementById("phSheet").hidden)phShow(title,urls,note)}
+  catch(err){document.getElementById("phList").innerHTML=`<p>${navigator.onLine===false?"No connection: the photo opens once the phone is online.":"The photo couldn't be opened. Check the GitHub key in Sync between devices."}</p>`}}
+document.getElementById("phClose").addEventListener("click",()=>{document.getElementById("phSheet").hidden=true});
+document.getElementById("phSheet").addEventListener("click",ev=>{if(ev.target.id==="phSheet")document.getElementById("phSheet").hidden=true});
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-ph]");if(b)phEntry(b.dataset.ph)});
+document.addEventListener("keydown",ev=>{if(ev.key!=="Escape")return;
+  if(!document.getElementById("phSheet").hidden){document.getElementById("phSheet").hidden=true;return}
+  if(!document.getElementById("rcpSheet").hidden)rcpDone()});
 function toast(t){let el=document.getElementById("rcpToast");if(!el){el=document.createElement("div");el.id="rcpToast";el.setAttribute("role","status");el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(140px + env(safe-area-inset-bottom,0px));z-index:40;background:#14202c;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;font-weight:600;max-width:90vw;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";document.body.appendChild(el)}
   el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},4000)}
 function inboxCount(){if(!ghKey()||Date.now()-RCP.checked<60000)return;RCP.checked=Date.now();
   fetch("https://api.github.com/repos/"+dataRepo()+"/contents/inbox?t="+Date.now(),{headers:{Authorization:"Bearer "+ghKey(),Accept:"application/vnd.github+json"},cache:"no-store"})
     .then(r=>r.status===404?[]:r.ok?r.json():null).then(j=>{if(!Array.isArray(j))return;const n=j.filter(x=>/\.(jpe?g|png|heic)$/i.test(x.name)).length;if(n!==RCP.waiting){RCP.waiting=n;render()}}).catch(()=>{})}
-const inboxHTML=()=>RCP.waiting?`<p class="inboxnote"><b>${RCP.waiting} receipt photo${RCP.waiting>1?"s":""} waiting.</b> Claude logs them this evening; they're not in the totals yet.</p>`:"";
+const inboxHTML=()=>{const n=RCP.items.filter(i=>!i.sent&&i.kind==="jpg").length;
+  return (n?`<p class="inboxnote"><b>${n} receipt photo${n>1?"s":""} on this phone not sent yet.</b> ${navigator.onLine===false?"They go as soon as the phone is online.":"Open Receipt to send them."}</p>`:"")
+    +(RCP.waiting?`<p class="inboxnote"><b>${RCP.waiting} receipt photo${RCP.waiting>1?"s":""} waiting.</b> Claude logs them this evening; they're not in the totals yet.</p>`:"")};
 
 function render(){
   rcpFab(); if(S.tab==="expenses"||S.tab==="overview")inboxCount();
@@ -739,9 +834,9 @@ document.getElementById("view").addEventListener("click",ev=>{const b=ev.target.
 route();
 
 /* ---------- updates and sharing ---------- */
-const APP_RELEASE="1.4.0";
-const APP_DATE="2026-12-02";
-const APP_VERSION="202612021006";
+const APP_RELEASE="1.5.0";
+const APP_DATE="2026-12-10";
+const APP_VERSION="202612100738";
 Object.assign(window,{APP_RELEASE,APP_DATE,APP_VERSION}); // read by updates.js
 // Update checks, version number and What's new: updates.js
 document.addEventListener("click",async ev=>{
