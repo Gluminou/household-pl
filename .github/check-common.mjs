@@ -58,10 +58,10 @@ for (const f of spec.files) {
   } else console.log(`same     ${local}`);
 }
 
-if (!/src=["']updates\.js["']/.test(page)) problems.push('index.html does not load updates.js');
+if (!/src=["']updates\.js(\?[^"']*)?["']/.test(page)) problems.push('index.html does not load updates.js');
 if (!usesSync) problems.push('index.html declares no APP_SYNC: every app is locked behind a key and syncs through its private repo');
 if (/\block\s*:\s*false\b/.test(page)) problems.push('APP_SYNC has lock: false: every app stays locked behind a key');
-if (usesSync && !/src=["']sync\.js["']/.test(page)) problems.push('index.html declares APP_SYNC but does not load sync.js');
+if (usesSync && !/src=["']sync\.js(\?[^"']*)?["']/.test(page)) problems.push('index.html declares APP_SYNC but does not load sync.js');
 for (const f of spec.present || []) {
   if (skip[f]) continue;
   if (!existsSync(at(f))) problems.push(`${at(f)} is missing (home-screen install)`);

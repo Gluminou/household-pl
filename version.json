@@ -1,10 +1,8 @@
 {
-  "v": "202612100738",
-  "version": "1.5.0",
+  "v": "202612100745",
+  "version": "1.5.1",
   "date": "2026-12-10",
   "notes": [
-    "Receipt photos are sent as soon as you take them, no Send button",
-    "Photos not sent yet stay on the phone and go when it is back online; the Receipt screen shows the last 14 days",
-    "See receipt: open the original photo of a logged expense"
+    "Sync: a receipt or cash entry removed on one phone no longer comes back from another"
   ]
 }
