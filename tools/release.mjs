@@ -10,6 +10,9 @@
 //
 // Numbers: patch (1.3.0 -> 1.3.1) for a fix, minor (1.3.0 -> 1.4.0) for
 // something new on screen, major for a rework.
+//
+// Pull main just before releasing: the build stamp follows the last published
+// one, and the CI check fails a push whose build is not above the previous one.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +46,14 @@ const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Hong_Kong' }).fo
 let src = read(cfg.source);
 // APP_VERSION: a build stamp, or the version itself when the app already uses version numbers there.
 const av = /const APP_VERSION\s*=\s*(["'])([^"']*)\1;/.exec(src);
-let build = now.toISOString().slice(0, 16).replace(/[-:T]/g, '');
+// The stamp is the UTC minute (202612191502), but always above the previous
+// build: two releases in the same minute, or a clock behind the last release,
+// must still give a new, higher number, or installed apps miss the update.
+const digits = s => /^\d+$/.test(String(s ?? '')) ? BigInt(s) : null;
+const prev = [digits(current.v), av && digits(av[2])].filter(x => x !== null).reduce((a, b) => (b > a ? b : a), 0n);
+let stamp = BigInt(now.toISOString().slice(0, 16).replace(/[-:T]/g, ''));
+if (stamp <= prev) stamp = prev + 1n;
+let build = String(stamp);
 if (av && parse(av[2])) build = version;
 const set = (name, value, required) => {
   const re = new RegExp(`const ${name}\\s*=\\s*(["'])[^"']*\\1;`, 'g');

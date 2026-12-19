@@ -2,7 +2,8 @@
 //   node verify.mjs [racine]
 //
 // Trois contrôles, du moins cher au plus cher :
-//   1. chaque .js, .mjs et .json se lit sans erreur de syntaxe
+//   1. chaque .js, .mjs et .json se lit sans erreur de syntaxe, la version
+//      embarquée concorde avec version.json et son build monte toujours
 //   2. index.html se charge dans un vrai navigateur sans exception JavaScript
 //   3. aucun fichier du dépôt référencé par la page ne manque à l'appel
 //
@@ -10,7 +11,7 @@
 // échoue (l'API GitHub, une image distante), parce qu'une machine
 // d'intégration n'a ni jeton ni accès garanti, et un message console.error
 // émis volontairement par l'application.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, extname, resolve } from 'node:path';
 import { createServer } from 'node:http';
 import { chromium } from 'playwright';
@@ -73,6 +74,39 @@ try {
     }
   }
 } catch { /* pas de version.json ou pas d'index.html : rien à vérifier */ }
+
+// --- 1 ter. le numéro de build monte toujours ----------------------------
+// Les apps installées ne voient une mise à jour que si le "v" de
+// version.json change. Deux publications dans la même minute donnaient le
+// même numéro : la seconde passait inaperçue. La dernière publication
+// (dernier commit qui a changé version.json, ou le fichier modifié non
+// encore commité) doit avoir un "v" strictement plus grand que celle d'avant.
+// Contrôle ignoré si l'historique manque.
+try {
+  const { spawnSync } = await import('node:child_process');
+  const git = (...a) => spawnSync('git', ['-C', root, ...a], { encoding: 'utf8' });
+  const lire = rev => { const r = git('show', `${rev}:./version.json`); return r.status === 0 ? JSON.parse(r.stdout) : null; };
+  if (existsSync(join(root, 'version.json')) && git('rev-parse', '--is-inside-work-tree').status === 0) {
+    if (git('rev-parse', '--is-shallow-repository').stdout.trim() === 'true') git('fetch', '--quiet', '--deepen=50');
+    const ici = JSON.parse(readFileSync(join(root, 'version.json'), 'utf8'));
+    let a, b = ici;
+    const tete = lire('HEAD');
+    if (tete && JSON.stringify(tete) !== JSON.stringify(ici)) a = tete; // publication pas encore commitée
+    else {
+      const c = git('log', '-1', '--format=%H', '--', 'version.json').stdout.trim();
+      a = c ? lire(c + '~1') : null;
+      if (c) b = lire(c);
+    }
+    const va = a && String(a.v ?? a.version ?? ''), vb = String(b.v ?? b.version ?? '');
+    const cle = s => /^\d+$/.test(s) ? [BigInt(s)] : /^\d+(\.\d+)*$/.test(s) ? s.split('.').map(BigInt) : null;
+    const cmp = (x, y) => { for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? 0n) - (y[i] ?? 0n); if (d) return d > 0n ? 1 : -1; } return 0; };
+    const ka = va && cle(va), kb = cle(vb);
+    if (!a) console.log('Build : pas de publication précédente dans l\'historique, rien à comparer.');
+    else if (!ka || !kb || (ka.length === 1) !== (kb.length === 1)) console.log(`Build : ${va} puis ${vb}, formats différents, pas de comparaison.`);
+    else if (cmp(kb, ka) <= 0) problemes.push(`version.json publie le build ${vb} (version ${b.version}) alors que le précédent était ${va} (version ${a.version}) : il doit être plus grand, sinon les apps installées ratent la mise à jour. Tirer main puis relancer tools/release.mjs.`);
+    else console.log(`Build : ${va} puis ${vb}, en hausse.`);
+  }
+} catch (e) { console.log(`Build : comparaison impossible (${e.message}).`); }
 
 // --- 2 et 3. la page se charge ------------------------------------------
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
