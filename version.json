@@ -1,8 +1,8 @@
 {
-  "v": "202612100745",
-  "version": "1.5.1",
-  "date": "2026-12-10",
+  "v": "202612190056",
+  "version": "1.5.2",
+  "date": "2026-12-19",
   "notes": [
-    "Sync: a receipt or cash entry removed on one phone no longer comes back from another"
+    "Smaller footer: one line with the sync state and the version. The gear shows the rest."
   ]
 }

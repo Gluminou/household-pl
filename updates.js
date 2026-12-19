@@ -19,22 +19,30 @@
     version: 'version', check: 'Rechercher une mise à jour', update: 'Mettre à jour',
     checking: 'Recherche…', latest: 'Vous avez la dernière version.', error: 'Impossible de vérifier. Réessayez une fois en ligne.',
     updating: 'Mise à jour…', ready: function (v) { return v ? 'La version ' + v + ' est prête' : 'Une mise à jour est prête'; },
-    news: 'Nouveautés', loading: 'Chargement…', logError: 'Liste indisponible. Vérifiez la connexion.', locale: 'fr-FR'
+    news: 'Nouveautés', more: 'Synchronisation et mises à jour', loading: 'Chargement…', logError: 'Liste indisponible. Vérifiez la connexion.', locale: 'fr-FR'
   } : {
     version: 'version', check: 'Check for update', update: 'Update now',
     checking: 'Checking…', latest: 'You have the latest version.', error: "Couldn't check. Try again when you're online.",
     updating: 'Updating…', ready: function (v) { return v ? 'Version ' + v + ' is ready' : 'An update is ready'; },
-    news: "What's new", loading: 'Loading…', logError: "Couldn't load the list. Check the connection.", locale: 'en-GB'
+    news: "What's new", more: 'Sync and updates', loading: 'Loading…', logError: "Couldn't load the list. Check the connection.", locale: 'en-GB'
   };
   var REL = typeof APP_RELEASE !== 'undefined' ? APP_RELEASE : '';
   var DATE = typeof APP_DATE !== 'undefined' ? APP_DATE : '';
   var BUILD = String(typeof APP_VERSION !== 'undefined' ? APP_VERSION : '');
   var NAME = (document.querySelector('meta[name="apple-mobile-web-app-title"]') || {}).content || document.title;
-  var U = { state: 'idle', latest: null, log: null, open: false };
+  var U = { state: 'idle', latest: null, log: null, open: false, more: false };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var fmt = function (s) { var d = new Date(s + 'T00:00'); return isNaN(d) ? (s || '') : d.toLocaleDateString(T.locale, { day: 'numeric', month: 'short', year: 'numeric' }); };
 
-  var css = '.au{max-width:720px;margin:0 auto;padding:18px 16px 28px;display:grid;gap:10px;justify-items:center;text-align:center;font:inherit;font-size:14px;color:inherit}' +
+  var css = '.au{max-width:720px;margin:0 auto;padding:6px 12px 14px;display:grid;gap:8px;justify-items:center;text-align:center;font:inherit;font-size:14px;color:inherit}' +
+    '.au-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 10px;font-size:13px;line-height:1.3}' +
+    '.au-line .au-v,.au-line .au-sync{opacity:.75}.au-line .au-sync:empty{display:none}.au-line .au-sync:not(:empty)+.au-v::before{content:"· "}' +
+    '.au-line .au-btn{min-width:0;padding:5px 12px;font-size:13px}' +
+    '.au-more{display:inline-grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:inherit;opacity:.7;cursor:pointer;padding:0}' +
+    '.au-more[aria-expanded="true"]{opacity:1;background:rgba(127,127,127,.15)}.au-more svg{width:18px;height:18px}' +
+    '.au-more:focus-visible{outline:2px solid var(--au-accent,#0f6b5c);outline-offset:2px}' +
+    '.au-box{width:100%;display:grid;gap:10px;justify-items:center}.au-box[hidden]{display:none}.au-body{display:contents}' +
+    '.as.as-fold.as-quiet:not(.as-in){display:none}.au-box .as{padding:4px 0 0}' +
     '.au .au-v{opacity:.75;font-variant-numeric:tabular-nums}.au .au-v b{opacity:1;font-weight:700}' +
     '.au-btn{font:inherit;font-weight:700;font-size:14px;border-radius:10px;padding:9px 16px;cursor:pointer;min-width:200px;border:1px solid var(--au-accent,#0f6b5c);background:transparent;color:var(--au-accent,#0f6b5c)}' +
     '.au-btn.au-go{background:var(--au-accent,#0f6b5c);color:#fff}.au-btn:disabled{opacity:.55;cursor:default}' +
@@ -47,17 +55,38 @@
     '.au-bar{position:fixed;left:12px;right:12px;bottom:calc(var(--au-bar-bottom,16px) + env(safe-area-inset-bottom,0px));z-index:2147483000;max-width:520px;margin:0 auto;display:none;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:14px;background:#15302a;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.2);font-size:14.5px}' +
     '.au-bar[data-show="true"]{display:flex}.au-bar span{flex:1}.au-bar button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:8px 14px;background:#fff;color:#15302a;cursor:pointer}';
 
-  var host, bar;
+  var host, bar, line, box, body, syncHome = null;
+  var GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  // The sync section folds into the line only where it sits right above the footer (an app can put it elsewhere, in its settings).
+  function foldCheck() { var s = document.getElementById('app-sync'); if (s && host && !box.contains(s)) s.classList.toggle('as-fold', s.nextElementSibling === host); }
+  window.addEventListener('appsyncstatus', function () { if (host) foldCheck(); });
+  // Open or fold the footer. Open, the sync section (sync.js, #app-sync) moves inside it, under the line.
+  function more(open) {
+    U.more = open; box.hidden = !open;
+    document.documentElement.classList.toggle('app-more', open);
+    var s = document.getElementById('app-sync');
+    if (open && s && !box.contains(s) && s.classList.contains('as-fold')) { syncHome = { p: s.parentNode, n: s.nextSibling }; box.insertBefore(s, body); s.classList.add('as-in'); }
+    if (!open && s && box.contains(s)) {
+      s.classList.remove('as-in');
+      if (syncHome && syncHome.p && syncHome.p.isConnected) syncHome.p.insertBefore(s, syncHome.n && syncHome.n.parentNode === syncHome.p ? syncHome.n : null);
+      else host.parentNode.insertBefore(s, host);
+    }
+    render();
+  }
   function mount() {
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     host = document.getElementById('app-updates');
     if (!host) { host = document.createElement('footer'); host.id = 'app-updates'; document.body.appendChild(host); }
     host.classList.add('au');
+    // folded by default: one line (sync state from sync.js, version, ⚙). The gear opens the rest, with the sync section.
+    host.innerHTML = '<div class="au-line"></div><div class="au-box" hidden><div class="au-body"></div></div>';
+    line = host.querySelector('.au-line'); box = host.querySelector('.au-box'); body = host.querySelector('.au-body');
     bar = document.createElement('div'); bar.className = 'au-bar'; bar.setAttribute('role', 'status');
     bar.innerHTML = '<span></span><button type="button">' + esc(T.update) + '</button>';
     document.body.appendChild(bar);
     bar.querySelector('button').addEventListener('click', apply);
     host.addEventListener('click', function (e) {
+      if (e.target.closest('.au-more')) { more(!U.more); return; }
       if (e.target.closest('.au-btn')) { U.state === 'available' ? apply() : check('manual'); }
     });
     host.addEventListener('toggle', function (e) { if (e.target.tagName === 'DETAILS') { U.open = e.target.open; if (U.open && !U.log) loadLog(); } }, true);
@@ -66,11 +95,16 @@
   function newVer() { var L = U.latest; return L && L.version && L.version !== REL ? L.version : ''; }
   function render() {
     if (!host) return;
-    var d = host.querySelector('details'); if (d && d.open) U.open = true;
+    var d = body.querySelector('details'); if (d && d.open) U.open = true;
     var L = U.latest, avail = U.state === 'available' || U.state === 'updating';
     var msg = { checking: T.checking, latest: T.latest, error: T.error, updating: T.updating }[U.state] || '';
     var notes = avail && newVer() && L.notes && L.notes.length ? '<ul>' + L.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '';
-    host.innerHTML =
+    line.innerHTML = '<span class="au-sync" data-as-line></span><span class="au-v">' + esc(NAME) + ' ' + esc(REL || BUILD) + '</span>' +
+      (avail ? '<button type="button" class="au-btn au-go"' + (U.state === 'updating' ? ' disabled' : '') + '>' + esc(T.update) + '</button>' : '') +
+      '<button type="button" class="au-more" aria-expanded="' + U.more + '" aria-label="' + esc(T.more) + '" title="' + esc(T.more) + '">' + GEAR + '</button>';
+    if (window.appSync && window.appSync.paint) window.appSync.paint();
+    foldCheck();
+    body.innerHTML =
       '<div class="au-v"><b>' + esc(NAME) + '</b> ' + T.version + ' ' + esc(REL || BUILD) + (DATE ? ' · ' + esc(fmt(DATE)) : '') + '</div>' +
       (avail ? '<div><b>' + esc(T.ready(newVer())) + '</b></div>' + notes : '') +
       '<button type="button" class="au-btn' + (avail ? ' au-go' : '') + '"' + (U.state === 'checking' || U.state === 'updating' ? ' disabled' : '') + '>' + esc(avail ? T.update : T.check) + '</button>' +
@@ -91,7 +125,7 @@
     U.log = U.log || null;
     fetch('changelog.json?v=' + encodeURIComponent(BUILD)).then(function (r) { if (!r.ok) throw 0; return r.json(); })
       .then(function (j) { U.log = j; }, function () { U.log = 'error'; })
-      .then(function () { var l = host.querySelector('.au-list'); if (l) l.innerHTML = logHtml(); });
+      .then(function () { var l = body.querySelector('.au-list'); if (l) l.innerHTML = logHtml(); });
   }
   function check(mode) {
     if (mode === 'manual') { U.state = 'checking'; render(); }

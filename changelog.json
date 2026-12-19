@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.5.2",
+    "date": "2026-12-19",
+    "notes": [
+      "Smaller footer: one line with the sync state and the version. The gear shows the rest."
+    ]
+  },
+  {
     "version": "1.5.1",
     "date": "2026-12-10",
     "notes": [

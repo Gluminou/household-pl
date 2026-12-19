@@ -455,6 +455,7 @@
     var w = T(), on = !!token();
     if (host.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // don't wipe what is being typed
     if (!on || form.open) {
+      host.classList.remove('as-quiet'); paintLine('');
       host.innerHTML = '<h3>' + esc(w.title) + '</h3>' + (form.open ?
         '<form autocomplete="off"><div class="as-msg">' + esc(w.intro) + ' (' + esc(REPO) + ').</div>' +
         '<label>' + esc(w.keyL) + '<input name="k" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>' +
@@ -469,6 +470,9 @@
     var msg = st === 'busy' ? w.busy : st === 'err' ? (w[status.msg] || w.other).replace('{r}', REPO).replace('{s}', status.code || '') :
       st === 'view' ? w.view : w.on + ' · ' + ago(S.last);
     var extra = status.got && Date.now() - status.got < 90000 && st === 'ok' ? w.got : S.dirty && st !== 'busy' ? w.pending : '';
+    // a quiet state (synced, syncing, view only) can fold into the one-line footer of updates.js; an error stays open
+    host.classList.toggle('as-quiet', st !== 'err');
+    paintLine('<span class="as-dot ' + dot + '"></span>' + esc(msg));
     host.innerHTML = '<h3>' + esc(w.title) + '</h3>' +
       '<div class="as-msg" aria-live="polite"><span class="as-dot ' + dot + '"></span>' + esc(msg) + '</div>' +
       (extra ? '<div class="as-msg">' + esc(extra) + '</div>' : '') +
@@ -478,9 +482,17 @@
       '<button class="as-link" type="button" data-as="disc">' + esc(w.disc) + '</button>';
   }
 
+  // The one-line summary shown by updates.js in the folded footer: any element with data-as-line.
+  var lineHtml = '';
+  function paintLine(h) {
+    if (h != null) lineHtml = h;
+    var l = document.querySelectorAll('[data-as-line]');
+    for (var i = 0; i < l.length; i++) if (l[i].innerHTML !== lineHtml) l[i].innerHTML = lineHtml;
+  }
+
   /* ---------- when to sync ---------- */
   if (S.dirty || !sameAsBase(snapshot())) S.dirty = true;
-  window.appSync = { sync: function () { S.etag = null; return sync(); }, repo: REPO, status: info };
+  window.appSync = { sync: function () { S.etag = null; return sync(); }, repo: REPO, status: info, paint: function () { paintLine(); } };
   var prev = window.beforeAppUpdate; // updates.js waits for this before reloading into a new version
   window.beforeAppUpdate = function () { return Promise.resolve(typeof prev === 'function' ? prev() : 0).then(function () { return S.dirty ? sync() : 0; }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
