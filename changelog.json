@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.5.3",
+    "date": "2026-12-20",
+    "notes": [
+      "Smaller footer: the sync line now shows only the version number, so it fits on one line on a phone."
+    ]
+  },
+  {
     "version": "1.5.2",
     "date": "2026-12-19",
     "notes": [

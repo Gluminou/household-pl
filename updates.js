@@ -35,10 +35,10 @@
   var fmt = function (s) { var d = new Date(s + 'T00:00'); return isNaN(d) ? (s || '') : d.toLocaleDateString(T.locale, { day: 'numeric', month: 'short', year: 'numeric' }); };
 
   var css = '.au{max-width:720px;margin:0 auto;padding:6px 12px 14px;display:grid;gap:8px;justify-items:center;text-align:center;font:inherit;font-size:14px;color:inherit}' +
-    '.au-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 10px;font-size:13px;line-height:1.3}' +
+    '.au-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 8px;font-size:12.5px;line-height:1.3}' +
     '.au-line .au-v,.au-line .au-sync{opacity:.75}.au-line .au-sync:empty{display:none}.au-line .au-sync:not(:empty)+.au-v::before{content:"· "}' +
     '.au-line .au-btn{min-width:0;padding:5px 12px;font-size:13px}' +
-    '.au-more{display:inline-grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:inherit;opacity:.7;cursor:pointer;padding:0}' +
+    '.au-more{display:inline-grid;place-items:center;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:inherit;opacity:.7;cursor:pointer;padding:0}' +
     '.au-more[aria-expanded="true"]{opacity:1;background:rgba(127,127,127,.15)}.au-more svg{width:18px;height:18px}' +
     '.au-more:focus-visible{outline:2px solid var(--au-accent,#0f6b5c);outline-offset:2px}' +
     '.au-box{width:100%;display:grid;gap:10px;justify-items:center}.au-box[hidden]{display:none}.au-body{display:contents}' +
@@ -99,7 +99,8 @@
     var L = U.latest, avail = U.state === 'available' || U.state === 'updating';
     var msg = { checking: T.checking, latest: T.latest, error: T.error, updating: T.updating }[U.state] || '';
     var notes = avail && newVer() && L.notes && L.notes.length ? '<ul>' + L.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' : '';
-    line.innerHTML = '<span class="au-sync" data-as-line></span><span class="au-v">' + esc(NAME) + ' ' + esc(REL || BUILD) + '</span>' +
+    // the line keeps to the version number (the app's name is in the opened part), so it holds on one line on a phone
+    line.innerHTML = '<span class="au-sync" data-as-line></span><span class="au-v" title="' + esc(NAME) + '">' + (REL ? 'v' + esc(REL) : esc(BUILD)) + '</span>' +
       (avail ? '<button type="button" class="au-btn au-go"' + (U.state === 'updating' ? ' disabled' : '') + '>' + esc(T.update) + '</button>' : '') +
       '<button type="button" class="au-more" aria-expanded="' + U.more + '" aria-label="' + esc(T.more) + '" title="' + esc(T.more) + '">' + GEAR + '</button>';
     if (window.appSync && window.appSync.paint) window.appSync.paint();

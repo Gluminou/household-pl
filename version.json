@@ -1,8 +1,8 @@
 {
-  "v": "202612190056",
-  "version": "1.5.2",
-  "date": "2026-12-19",
+  "v": "202612201540",
+  "version": "1.5.3",
+  "date": "2026-12-20",
   "notes": [
-    "Smaller footer: one line with the sync state and the version. The gear shows the rest."
+    "Smaller footer: the sync line now shows only the version number, so it fits on one line on a phone."
   ]
 }
