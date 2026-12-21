@@ -7,6 +7,9 @@
      const APP_VERSION="202611211200";   build stamp, equal to "v" in version.json
    Optional: <div id="app-updates"></div> where the section goes; without it the
    section is added at the end of the page.
+   Optional: window.APP_FOOTER_LINKS = [{label, href}] or a function returning that list:
+   links shown in the opened part of the footer (behind the gear), none by default.
+   Read at every redraw, so the app can translate the labels or add a link later.
    Files next to the page: version.json {v, version, date, notes} and
    changelog.json [{version, date, notes}], both written by tools/release.mjs.
 
@@ -45,6 +48,8 @@
     '.as.as-fold.as-quiet:not(.as-in){display:none}.au-box .as{padding:4px 0 0}' +
     '.au .au-v{opacity:.75;font-variant-numeric:tabular-nums}.au .au-v b{opacity:1;font-weight:700}' +
     '.au-btn{font:inherit;font-weight:700;font-size:14px;border-radius:10px;padding:9px 16px;cursor:pointer;min-width:200px;border:1px solid var(--au-accent,#0f6b5c);background:transparent;color:var(--au-accent,#0f6b5c)}' +
+    '.au-lnk{display:inline-block;text-decoration:none;font-weight:700;font-size:14px;border-radius:10px;padding:9px 16px;min-width:200px;border:1px solid var(--au-accent,#0f6b5c);color:var(--au-accent,#0f6b5c)}' +
+    '.au-lnk:focus-visible{outline:2px solid var(--au-accent,#0f6b5c);outline-offset:2px}.au-links{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}' +
     '.au-btn.au-go{background:var(--au-accent,#0f6b5c);color:#fff}.au-btn:disabled{opacity:.55;cursor:default}' +
     '.au-btn:focus-visible,.au summary:focus-visible{outline:2px solid var(--au-accent,#0f6b5c);outline-offset:2px}' +
     '.au-msg{opacity:.75;min-height:1em}.au ul{margin:0;padding-left:18px;text-align:left}' +
@@ -87,6 +92,7 @@
     bar.querySelector('button').addEventListener('click', apply);
     host.addEventListener('click', function (e) {
       if (e.target.closest('.au-more')) { more(!U.more); return; }
+      if (e.target.closest('.au-lnk')) { more(false); return; }
       if (e.target.closest('.au-btn')) { U.state === 'available' ? apply() : check('manual'); }
     });
     host.addEventListener('toggle', function (e) { if (e.target.tagName === 'DETAILS') { U.open = e.target.open; if (U.open && !U.log) loadLog(); } }, true);
@@ -110,10 +116,17 @@
       (avail ? '<div><b>' + esc(T.ready(newVer())) + '</b></div>' + notes : '') +
       '<button type="button" class="au-btn' + (avail ? ' au-go' : '') + '"' + (U.state === 'checking' || U.state === 'updating' ? ' disabled' : '') + '>' + esc(avail ? T.update : T.check) + '</button>' +
       '<div class="au-msg" aria-live="polite">' + esc(msg) + '</div>' +
-      '<details' + (U.open ? ' open' : '') + '><summary>' + esc(T.news) + '</summary><div class="au-list">' + (U.log ? logHtml() : '<p>' + esc(T.loading) + '</p>') + '</div></details>';
+      '<details' + (U.open ? ' open' : '') + '><summary>' + esc(T.news) + '</summary><div class="au-list">' + (U.log ? logHtml() : '<p>' + esc(T.loading) + '</p>') + '</div></details>' +
+      linksHtml();
     if (U.open && !U.log) loadLog();
     bar.dataset.show = avail ? 'true' : 'false';
     bar.querySelector('span').textContent = avail ? T.ready(newVer()) : '';
+  }
+  // the app's own links (APP_FOOTER_LINKS), behind the gear; nothing when the app declares none
+  function linksHtml() {
+    var L = window.APP_FOOTER_LINKS; try { if (typeof L === 'function') L = L(); } catch (e) { L = null; }
+    if (!L || !L.length) return '';
+    return '<div class="au-links">' + L.filter(function (l) { return l && l.href && l.label; }).map(function (l) { return '<a class="au-lnk" href="' + esc(l.href) + '">' + esc(l.label) + '</a>'; }).join('') + '</div>';
   }
   function logHtml() {
     if (U.log === 'error') return '<p>' + esc(T.logError) + '</p>';

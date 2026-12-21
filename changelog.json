@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.5.4",
+    "date": "2026-12-22",
+    "notes": [
+      "Shared footer: room for an app's own links (none here, nothing changes on screen)."
+    ]
+  },
+  {
     "version": "1.5.3",
     "date": "2026-12-20",
     "notes": [
