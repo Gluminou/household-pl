@@ -10,6 +10,7 @@
    Optional: window.APP_FOOTER_LINKS = [{label, href}] or a function returning that list:
    links shown in the opened part of the footer (behind the gear), none by default.
    Read at every redraw, so the app can translate the labels or add a link later.
+   Words follow <html lang>: French (fr…), Simplified Chinese (zh…), English otherwise; sync.js does the same.
    Files next to the page: version.json {v, version, date, notes} and
    changelog.json [{version, date, notes}], both written by tools/release.mjs.
 
@@ -17,8 +18,13 @@
    stale cache can't loop). An app that is already open shows an Update bar. */
 (function () {
   if (window.__appUpdates) return; window.__appUpdates = true;
-  var fr = /^fr/i.test(document.documentElement.lang || '');
-  var T = fr ? {
+  var lang = document.documentElement.lang || '', fr = /^fr/i.test(lang), zh = /^zh/i.test(lang);
+  var T = zh ? {
+    version: '版本', check: '检查更新', update: '立即更新',
+    checking: '正在检查…', latest: '已是最新版本。', error: '无法检查。请联网后再试。',
+    updating: '正在更新…', ready: function (v) { return v ? '版本 ' + v + ' 已准备好' : '有新的更新'; },
+    news: '新内容', more: '同步与更新', loading: '正在加载…', logError: '无法加载列表。请检查网络连接。', locale: 'zh-CN'
+  } : fr ? {
     version: 'version', check: 'Rechercher une mise à jour', update: 'Mettre à jour',
     checking: 'Recherche…', latest: 'Vous avez la dernière version.', error: 'Impossible de vérifier. Réessayez une fois en ligne.',
     updating: 'Mise à jour…', ready: function (v) { return v ? 'La version ' + v + ' est prête' : 'Une mise à jour est prête'; },

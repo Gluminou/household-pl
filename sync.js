@@ -93,9 +93,23 @@
       lockT: 'This app needs a key', lockP: 'Paste the GitHub key you were given for this app. You only do this once on this device.',
       opening: 'Opening…', firstNet: 'Connect to the internet to open it the first time on this device.',
       locale: 'en-GB'
+    },
+    zh: {
+      title: '设备之间同步', off: '这个应用的数据只保存在本设备上。',
+      intro: '粘贴打开这个应用数据的 GitHub 密钥', keyL: 'GitHub 密钥', devL: '本设备名称',
+      connect: '连接', connecting: '正在连接…', now: '立即同步', disc: '断开本设备',
+      on: '已同步', busy: '正在同步…', never: '还没有同步', ago: '', justNow: '刚刚',
+      min: ' 分钟前', h: ' 小时前', d: ' 天前', device: '本设备：', view: '只读：这个密钥可以查看这些数据，但不能修改。',
+      badkey: '密钥被拒绝或已过期。请粘贴新的密钥。', norepo: '仓库 {r} 不存在，或者这个密钥无法打开它。',
+      denied: '这个密钥没有权限访问仓库 {r}。', rate: 'GitHub 要求稍等一下，稍后会再试。',
+      net: '当前离线。恢复联网后会发送更改。', other: 'GitHub 错误 {s}，稍后会再试。',
+      pending: '有更改等待发送。', got: '已收到其他设备的更改。', empty: '请粘贴密钥。',
+      lockT: '这个应用需要密钥', lockP: '请粘贴别人给你的这个应用的 GitHub 密钥。在本设备上只需要做一次。',
+      opening: '正在打开…', firstNet: '第一次在本设备上打开时，请先连接互联网。',
+      locale: 'zh-CN'
     }
   };
-  var T = function () { return /^fr/i.test(document.documentElement.lang || '') ? WORDS.fr : WORDS.en; };
+  var T = function () { var l = document.documentElement.lang || ''; return /^zh/i.test(l) ? WORDS.zh : /^fr/i.test(l) ? WORDS.fr : WORDS.en; };
 
   /* ---------- small helpers ---------- */
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };

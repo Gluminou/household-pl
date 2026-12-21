@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.5.5",
+    "date": "2026-12-22",
+    "notes": [
+      "Shared footer: Simplified Chinese words for pages in Mandarin (nothing changes here)"
+    ]
+  },
+  {
     "version": "1.5.4",
     "date": "2026-12-22",
     "notes": [

@@ -1,8 +1,8 @@
 {
-  "v": "202612211706",
-  "version": "1.5.4",
+  "v": "202612211759",
+  "version": "1.5.5",
   "date": "2026-12-22",
   "notes": [
-    "Shared footer: room for an app's own links (none here, nothing changes on screen)."
+    "Shared footer: Simplified Chinese words for pages in Mandarin (nothing changes here)"
   ]
 }
