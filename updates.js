@@ -10,6 +10,9 @@
    Optional: window.APP_FOOTER_LINKS = [{label, href}] or a function returning that list:
    links shown in the opened part of the footer (behind the gear), none by default.
    Read at every redraw, so the app can translate the labels or add a link later.
+   Optional: window.APP_ADULT_GATE = function (go) {...}: an adult check the app supplies
+   (a question for grown-ups); the gear opens the footer only once it calls go(). sync.js
+   uses it too, for Disconnect. None by default: the gear opens straight away.
    Words follow <html lang>: French (fr…), Simplified Chinese (zh…), English otherwise; sync.js does the same.
    Files next to the page: version.json {v, version, date, notes} and
    changelog.json [{version, date, notes}], both written by tools/release.mjs.
@@ -97,7 +100,11 @@
     document.body.appendChild(bar);
     bar.querySelector('button').addEventListener('click', apply);
     host.addEventListener('click', function (e) {
-      if (e.target.closest('.au-more')) { more(!U.more); return; }
+      if (e.target.closest('.au-more')) {
+        var g = window.APP_ADULT_GATE;
+        if (U.more || typeof g !== 'function') more(!U.more); else g(function () { if (!U.more) more(true); });
+        return;
+      }
       if (e.target.closest('.au-lnk')) { more(false); return; }
       if (e.target.closest('.au-btn')) { U.state === 'available' ? apply() : check('manual'); }
     });

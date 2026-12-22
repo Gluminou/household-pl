@@ -13,6 +13,10 @@
      };
    Optional: <div id="app-sync"></div> where the section goes; without it the
    section goes just before #app-updates, or at the end of the page.
+   Optional: window.APP_ADULT_GATE = function (go) {...}: an adult check the app
+   supplies; it calls go() once passed. When set, "Disconnect this device" and
+   changing the key of a connected device go through it (updates.js also puts
+   the gear behind it). None by default: those buttons act straight away.
 
    Where the data lives: data.json in a private repo, one repo per app, so a
    GitHub key (fine-grained token) can be allowed on some apps and not others.
@@ -432,17 +436,20 @@
       document.body.appendChild(lockEl);
       lockEl.addEventListener('submit', function (e) { e.preventDefault(); connect(lockEl); });
     }
+    // the app's adult check (APP_ADULT_GATE) before what would cut or change this device's sync; only once connected,
+    // so a device without a key can always be connected
+    var adult = function (go) { var g = window.APP_ADULT_GATE; if (!token() || typeof g !== 'function') return go(); g(go); };
     host.addEventListener('click', function (e) {
       var b = e.target.closest('[data-as]'); if (!b) return;
       var a = b.getAttribute('data-as');
       if (a === 'now') { S.etag = null; sync(); }
-      else if (a === 'open') { form.open = true; render(); var i = host.querySelector('input[name=k]'); if (i) i.focus(); }
+      else if (a === 'open') adult(function () { form.open = true; render(); var i = host.querySelector('input[name=k]'); if (i) i.focus(); });
       else if (a === 'cancel') { form.open = false; form.err = ''; render(); }
-      else if (a === 'disc') {
+      else if (a === 'disc') adult(function () {
         del(K_APP); put(K_OFF, '1'); S = { t: {} }; saveState(); status = { state: 'idle', msg: '' };
         if (LOCK && CONTENT) { del(CONTENT); location.reload(); return; }
         render();
-      }
+      });
     });
     host.addEventListener('submit', function (e) { e.preventDefault(); connect(host); });
     render();
