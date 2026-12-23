@@ -13,6 +13,9 @@
    Optional: window.APP_ADULT_GATE = function (go) {...}: an adult check the app supplies
    (a question for grown-ups); the gear opens the footer only once it calls go(). sync.js
    uses it too, for Disconnect. None by default: the gear opens straight away.
+   Optional: window.APP_UPDATE_BAR_OK = function () {...}: returns false while the floating Update bar would be in the
+   way (a game, a test); the bar then waits, and shows again on the next hashchange or 'appupdatebar' event. Always
+   true by default. The footer keeps its Update button.
    Words follow <html lang>: French (fr…), Simplified Chinese (zh…), English otherwise; sync.js does the same.
    Files next to the page: version.json {v, version, date, notes} and
    changelog.json [{version, date, notes}], both written by tools/release.mjs.
@@ -132,9 +135,14 @@
       '<details' + (U.open ? ' open' : '') + '><summary>' + esc(T.news) + '</summary><div class="au-list">' + (U.log ? logHtml() : '<p>' + esc(T.loading) + '</p>') + '</div></details>' +
       linksHtml();
     if (U.open && !U.log) loadLog();
-    bar.dataset.show = avail ? 'true' : 'false';
+    barShow();
     bar.querySelector('span').textContent = avail ? T.ready(newVer()) : '';
   }
+  // the floating bar only where the app allows it (APP_UPDATE_BAR_OK), checked again when the screen changes
+  function barOk() { try { return typeof window.APP_UPDATE_BAR_OK !== 'function' || !!window.APP_UPDATE_BAR_OK(); } catch (e) { return true; } }
+  function barShow() { if (bar) bar.dataset.show = (U.state === 'available' || U.state === 'updating') && barOk() ? 'true' : 'false'; }
+  window.addEventListener('hashchange', barShow);
+  window.addEventListener('appupdatebar', barShow);
   // the app's own links (APP_FOOTER_LINKS), behind the gear; nothing when the app declares none
   function linksHtml() {
     var L = window.APP_FOOTER_LINKS; try { if (typeof L === 'function') L = L(); } catch (e) { L = null; }

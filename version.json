@@ -1,8 +1,8 @@
 {
-  "v": "202612220252",
-  "version": "1.5.6",
-  "date": "2026-12-22",
+  "v": "202612230805",
+  "version": "1.5.7",
+  "date": "2026-12-23",
   "notes": [
-    "Shared footer: optional adult check slot (not used here, nothing changes)"
+    "Shared footer: an app can hide the Update bar where it is in the way (not used here, nothing changes)"
   ]
 }
