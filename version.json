@@ -1,8 +1,8 @@
 {
-  "v": "202612230805",
-  "version": "1.5.7",
-  "date": "2026-12-23",
+  "v": "202612251143",
+  "version": "1.5.8",
+  "date": "2026-12-25",
   "notes": [
-    "Shared footer: an app can hide the Update bar where it is in the way (not used here, nothing changes)"
+    "Shared sync: a number that only goes up can keep the larger value when two devices changed it (not used here, nothing changes)"
   ]
 }

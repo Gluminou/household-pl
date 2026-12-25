@@ -9,7 +9,9 @@
        repo: "Gluminou/job-tracker-data", // optional, this is the default: Gluminou/<app>-data
        reload: false,                     // optional: reload the page when data arrives
        content: "carnet-content",         // optional: key holding the app's content, written by Claude
-       lock: true                         // default: without a key the app shows only the key screen
+       lock: true,                        // default: without a key the app shows only the key screen
+       grow: /^game\.level\./             // optional: keys holding a number that only goes up (a RegExp, or a list
+                                          // of them and of prefixes): changed on both devices, the larger one stays
      };
    Optional: <div id="app-sync"></div> where the section goes; without it the
    section goes just before #app-updates, or at the end of the page.
@@ -44,7 +46,9 @@
    three ways, so a change made on one device is never lost because of an
    unrelated change on another. Inside JSON values, objects are merged field by
    field, lists of items with an "id" (or "key") item by item, lists of plain
-   values as sets. When both devices changed the same thing, the latest wins.
+   values as sets. When both devices changed the same thing, the latest wins, except for the
+   "grow" keys: there the larger number wins, so a level reached offline on one device and
+   a further one reached on the other are both kept.
    Only a removal made by the app itself (localStorage.removeItem on this page) is
    sent as a deletion: a key lost any other way is taken back from the other side. */
 (function () {
@@ -54,6 +58,7 @@
   var APP = String(C.app), REPO = C.repo || 'Gluminou/' + APP + '-data', FILE = 'data.json';
   var KEYS = (C.keys || []).slice(), PREFIXES = C.prefixes || [];
   var CONTENT = C.content || '', LOCK = C.lock !== false;
+  var GROW = [].concat(C.grow || []), grows = function (k) { return GROW.some(function (g) { return typeof g === 'string' ? k.indexOf(g) === 0 : g && g.test && g.test(k); }); };
   if (CONTENT && KEYS.indexOf(CONTENT) < 0) KEYS.push(CONTENT);
   var API = 'https://api.github.com';
   var LS; try { LS = window.localStorage; LS.getItem('x'); } catch (e) { return; }
@@ -200,7 +205,8 @@
       else if (r === undefined) v = l;
       else {
         var pb = b === undefined ? undefined : parse(b, b), pL = parse(l, null), pR = parse(r, null);
-        if (pL !== null && pR !== null && typeof pL === 'object' && typeof pR === 'object') v = JSON.stringify(merge3(pb, pL, pR, a > z));
+        if (typeof pL === 'number' && typeof pR === 'number' && grows(k)) v = pL >= pR ? l : r;
+        else if (pL !== null && pR !== null && typeof pL === 'object' && typeof pR === 'object') v = JSON.stringify(merge3(pb, pL, pR, a > z));
         else v = a > z ? l : r;
       }
       if (v !== undefined) { out[k] = v; times[k] = v === l && v !== r ? a : v === r && v !== l ? z : Math.max(a, z); }
