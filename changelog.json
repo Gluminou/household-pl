@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.5.9",
+    "date": "2026-12-26",
+    "notes": [
+      "Sync: what you just did is no longer undone when GitHub returns a slightly old copy right after a save"
+    ]
+  },
+  {
     "version": "1.5.8",
     "date": "2026-12-25",
     "notes": [

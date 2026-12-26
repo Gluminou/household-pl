@@ -1,8 +1,8 @@
 {
-  "v": "202612251143",
-  "version": "1.5.8",
-  "date": "2026-12-25",
+  "v": "202612260457",
+  "version": "1.5.9",
+  "date": "2026-12-26",
   "notes": [
-    "Shared sync: a number that only goes up can keep the larger value when two devices changed it (not used here, nothing changes)"
+    "Sync: what you just did is no longer undone when GitHub returns a slightly old copy right after a save"
   ]
 }

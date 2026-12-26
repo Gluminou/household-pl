@@ -222,8 +222,9 @@
   S.remote = S.remote || null; // last file both sides agreed on: {data, t}
   S.t = S.t || {};             // when each key last changed on this device
   S.gone = S.gone || {};       // keys this app removed itself since the last round
+  S.old = S.old || {};         // versions of the file this device has just replaced: {sha: when}
   var status = { state: 'idle', msg: '', got: false }, busy = false, again = false, gen = 0, timer = 0, applying = false, form = { open: false };
-  var saveState = function () { put(K_STATE, JSON.stringify({ remote: S.remote, t: S.t, gone: S.gone, sha: S.sha, etag: S.etag, last: S.last, dirty: S.dirty })); };
+  var saveState = function () { put(K_STATE, JSON.stringify({ remote: S.remote, t: S.t, gone: S.gone, sha: S.sha, old: S.old, etag: S.etag, last: S.last, dirty: S.dirty })); };
   var token = function () { if (get(K_OFF)) return ''; return get(K_APP) || get(K_SHARED) || ''; };
   var device = function () { return get(K_DEV) || guessDevice(); };
   function snapshot() {
@@ -301,6 +302,18 @@
     });
   }
 
+  // For a few minutes after a write, GitHub can still answer the version before it. Merged as news from another
+  // device, that old copy would undo what was just sent. Only versions replaced by this device's own accepted
+  // writes are listed, so the order is certain; after 10 minutes one is news again (the file put back by hand).
+  var OLD_FOR = 600000;
+  function replaced(sha) {
+    var o = {}, now = Date.now();
+    Object.keys(S.old || {}).forEach(function (k) { if (Math.abs(now - S.old[k]) < OLD_FOR) o[k] = S.old[k]; });
+    if (sha) o[sha] = now;
+    S.old = o;
+  }
+  function isOld(sha) { replaced(); return !!sha && sha !== S.sha && !!S.remote && !!S.old[sha]; }
+
   /* ---------- one round ---------- */
   function apply(data, times) {
     var changed = [], now = snapshot(), olds = {};
@@ -321,6 +334,7 @@
   }
   function round(keepalive) {
     return readFile().then(function (got) {
+      if (!got.same && isOld(got.sha)) got = { same: true };
       var lost = S.remote && Object.keys(S.remote.data).some(function (k) { return get(k) == null && !S.gone[k]; });
       if (got.same && !S.dirty && !lost) return 'done';
       var remote = got.same ? S.remote : got.file && got.file.data ? { data: got.file.data, t: got.file.t || {} } : { data: {}, t: {} };
@@ -343,7 +357,7 @@
       var file = { v: 1, app: APP, updated: new Date().toISOString(), by: device(), data: M.data, t: M.t };
       return writeFile(file, sha, keepalive).then(function (w) {
         if (w.conflict) { S.etag = null; return 'again'; }
-        S.remote = { data: M.data, t: M.t }; S.sha = w.sha; S.etag = null;
+        replaced(sha); S.remote = { data: M.data, t: M.t }; S.sha = w.sha; S.etag = null;
         if (gen === mark) { S.dirty = false; S.gone = {}; }
         return 'done';
       });
